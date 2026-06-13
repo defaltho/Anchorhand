@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anchorhand — defaltho</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;700&display=swap">
+<style>
+/* ============================================================
+   defaltho — Experiments tool base
+   ============================================================ */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #000;
+  overflow: hidden;
+  font-family: 'Inter', 'Inter Fallback', Helvetica, Arial, sans-serif;
+}
+canvas { display: block; }
+
+#panel {
+  position: fixed; top: 22px; left: 22px;
+  z-index: 200;
+  width: 208px;
+  background: rgba(0,0,0,0.78);
+  border-radius: 6px;
+  padding: 12px 14px;
+  color: #fff;
+  font-size: 11px;
+  user-select: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 0.2s;
+}
+#panel.hidden { opacity: 0; pointer-events: none; }
+
+#panel .panel-title {
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 10px;
+}
+
+.slider-row { margin-bottom: 4px; }
+.slider-row .lbl {
+  display: flex; justify-content: space-between;
+  font-size: 10px; color: rgba(255,255,255,0.6);
+  margin-bottom: 1px;
+}
+.slider-row .lbl span { color: #fff; }
+.slider-row input[type=range] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 6px; border-radius: 3px;
+  background: #333; outline: none;
+}
+.slider-row input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #fff; cursor: pointer;
+}
+.slider-row input[type=range]::-moz-range-thumb {
+  width: 14px; height: 14px; border: none; border-radius: 50%;
+  background: #fff; cursor: pointer;
+}
+
+.section-label {
+  color: rgba(255,255,255,0.45);
+  font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px;
+  margin: 10px 0 5px;
+}
+
+.tool-btn {
+  width: 100%; padding: 6px; border: none; border-radius: 3px;
+  background: #222; color: #888; font-size: 10px;
+  cursor: pointer; margin-top: 8px; font-weight: 600;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+.tool-btn:hover { background: #333; color: #ccc; }
+.tool-btn.active { background: #fff; color: #000; }
+
+.hint {
+  text-align: center; color: rgba(255,255,255,0.25);
+  font-size: 9px; margin-top: 8px;
+}
+
+@media (max-width: 700px) {
+  #panel { width: calc(100vw - 44px); top: 22px; }
+}
+
+#panel.dock-right { left: auto; right: 22px; }
+
+#panel {
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #444 transparent;
+}
+#panel::-webkit-scrollbar { width: 6px; }
+#panel::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+
+.ctl { margin-bottom: 7px; }
+.ctl .lbl {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 10px; color: rgba(255,255,255,0.6); margin-bottom: 3px;
+}
+.ctl .lbl span { color: #fff; }
+.ctl .lbl .val { color: rgba(255,255,255,0.55); }
+.ctl .lbl .val.mono { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+
+.ctl-section {
+  color: rgba(255,255,255,0.45);
+  font-size: 9px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  margin: 14px 0 7px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+.ctl-section:first-child { margin-top: 0; }
+.ctl-note { color: rgba(255,255,255,0.35); font-size: 9px; line-height: 1.5; }
+
+.ctl-slider input[type=range] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 6px; border-radius: 3px; background: #333; outline: none;
+}
+.ctl-slider input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 14px; height: 14px; border-radius: 50%; background: #fff; cursor: pointer;
+}
+.ctl-slider input[type=range]::-moz-range-thumb {
+  width: 14px; height: 14px; border: none; border-radius: 50%; background: #fff; cursor: pointer;
+}
+
+.select-wrap { position: relative; }
+.select-wrap::after {
+  content: "▾"; position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+  color: rgba(255,255,255,0.5); font-size: 9px; pointer-events: none;
+}
+.ctl-select select, .ctl-text input, .ctl-number input {
+  width: 100%; appearance: none; -webkit-appearance: none;
+  background: #1a1a1a; color: #fff; border: 1px solid #333; border-radius: 4px;
+  padding: 6px 22px 6px 8px; font: inherit; font-size: 11px; cursor: pointer;
+}
+.ctl-text input, .ctl-number input { padding-right: 8px; cursor: text; }
+.ctl-select select:focus, .ctl-text input:focus, .ctl-number input:focus {
+  outline: none; border-color: #666;
+}
+
+.seg { display: flex; gap: 4px; flex-wrap: wrap; }
+.seg-btn {
+  flex: 1 1 auto; min-width: 0; padding: 5px 6px; border: 1px solid #333;
+  border-radius: 4px; background: #1a1a1a; color: #888;
+  font: inherit; font-size: 10px; font-weight: 600; cursor: pointer;
+  transition: all 0.12s; white-space: nowrap;
+}
+.seg-btn:hover { color: #ccc; border-color: #555; }
+.seg-btn.active { background: #fff; color: #000; border-color: #fff; }
+
+.ctl-color input[type=color] {
+  width: 100%; height: 26px; border: 1px solid #333; border-radius: 4px;
+  background: #1a1a1a; padding: 2px; cursor: pointer;
+}
+.ctl-color input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.ctl-color input[type=color]::-webkit-color-swatch { border: none; border-radius: 2px; }
+
+.ctl-toggle { display: flex; justify-content: space-between; align-items: center; }
+.ctl-toggle .lbl-inline { font-size: 11px; color: #fff; }
+.switch {
+  width: 34px; height: 18px; border-radius: 9px; border: 1px solid #444;
+  background: #1a1a1a; position: relative; cursor: pointer; padding: 0; flex: 0 0 auto;
+  transition: background 0.15s, border-color 0.15s;
+}
+.switch i {
+  position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;
+  border-radius: 50%; background: #777; transition: transform 0.15s, background 0.15s;
+}
+.switch.on { background: #fff; border-color: #fff; }
+.switch.on i { transform: translateX(16px); background: #000; }
+
+.swatch-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.swatch { position: relative; width: 28px; height: 28px; }
+.swatch input[type=color] {
+  width: 100%; height: 100%; border: 1px solid #333; border-radius: 4px;
+  background: none; padding: 0; cursor: pointer;
+}
+.swatch input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.swatch input[type=color]::-webkit-color-swatch { border: none; border-radius: 3px; }
+.swatch .sw-x {
+  position: absolute; top: -6px; right: -6px; width: 15px; height: 15px;
+  border-radius: 50%; border: none; background: #000; color: #fff; font-size: 11px;
+  line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity 0.12s;
+}
+.swatch:hover .sw-x { opacity: 1; }
+.swatch-add {
+  width: 28px; height: 28px; border: 1px dashed #444; border-radius: 4px;
+  background: transparent; color: #888; font-size: 15px; cursor: pointer;
+}
+.swatch-add:hover { color: #fff; border-color: #777; }
+
+.tool-btn.primary { background: #fff; color: #000; }
+.tool-btn.primary:hover { background: #ddd; color: #000; }
+.ctl-file, .ctl-button { margin-bottom: 7px; }
+
+/* tool-specific */
+#c { position: fixed; inset: 0; }
+#c svg { display: block; }
+</style>
+</head>
+<body>
+
+<div id="c"></div>
+
+<div id="panel" class="dock-right">
+  <div class="panel-title">Anchorhand</div>
+  <div id="controls"></div>
+  <div class="hint">H = hide panel</div>
+</div>
+
+<script>
+/* ============================================================
+   defaltho — Experiments shared control kit
+   buildPanel(container, schema, onChange)
+   ============================================================ */
+function buildPanel(container, schema, onChange) {
+  const values = {};
+  const els = {};
+  const fire = (id) => { if (onChange) onChange(values, id); };
+
+  function fmt(v, step) {
+    const dec = (String(step).split('.')[1] || '').length;
+    return dec ? Number(v).toFixed(Math.min(dec, 3)) : String(v);
+  }
+  function normOptions(opts) {
+    return (opts || []).map((o) =>
+      (typeof o === 'object') ? o : { value: o, label: String(o) });
+  }
+  function row(cls) {
+    const r = document.createElement('div');
+    r.className = 'ctl ' + (cls || '');
+    container.appendChild(r);
+    return r;
+  }
+
+  schema.forEach((def) => {
+    const t = def.type;
+
+    if (t === 'section') {
+      const r = row('ctl-section');
+      r.textContent = def.label;
+      return;
+    }
+    if (t === 'note') {
+      const r = row('ctl-note');
+      r.textContent = def.text;
+      return;
+    }
+
+    if (t === 'slider') {
+      values[def.id] = def.val;
+      const r = row('ctl-slider');
+      r.innerHTML =
+        '<div class="lbl"><span>' + def.label + '</span>' +
+        '<span class="val">' + fmt(def.val, def.step) + '</span></div>' +
+        '<input type="range" min="' + def.min + '" max="' + def.max +
+        '" step="' + def.step + '" value="' + def.val + '">';
+      const input = r.querySelector('input');
+      const valEl = r.querySelector('.val');
+      els[def.id] = input;
+      input.addEventListener('input', function () {
+        values[def.id] = parseFloat(this.value);
+        valEl.textContent = fmt(values[def.id], def.step);
+        fire(def.id);
+      });
+      return;
+    }
+
+    if (t === 'select') {
+      values[def.id] = def.val;
+      const r = row('ctl-select');
+      const opts = normOptions(def.options);
+      r.innerHTML =
+        '<div class="lbl"><span>' + def.label + '</span></div>' +
+        '<div class="select-wrap"><select>' +
+        opts.map((o) => '<option value="' + o.value + '"' +
+          (o.value === def.val ? ' selected' : '') + '>' + o.label + '</option>').join('') +
+        '</select></div>';
+      const sel = r.querySelector('select');
+      els[def.id] = sel;
+      sel.addEventListener('change', function () {
+        values[def.id] = this.value;
+        fire(def.id);
+      });
+      return;
+    }
+
+    if (t === 'segmented') {
+      values[def.id] = def.val;
+      const r = row('ctl-segmented');
+      const opts = normOptions(def.options);
+      r.innerHTML = '<div class="lbl"><span>' + def.label + '</span></div>' +
+        '<div class="seg"></div>';
+      const seg = r.querySelector('.seg');
+      opts.forEach((o) => {
+        const b = document.createElement('button');
+        b.className = 'seg-btn' + (o.value === def.val ? ' active' : '');
+        b.textContent = o.label;
+        b.addEventListener('click', () => {
+          values[def.id] = o.value;
+          seg.querySelectorAll('.seg-btn').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active');
+          fire(def.id);
+        });
+        seg.appendChild(b);
+      });
+      els[def.id] = seg;
+      return;
+    }
+
+    if (t === 'color') {
+      values[def.id] = def.val;
+      const r = row('ctl-color');
+      r.innerHTML =
+        '<div class="lbl"><span>' + def.label + '</span>' +
+        '<span class="val mono">' + def.val + '</span></div>' +
+        '<input type="color" value="' + def.val + '">';
+      const input = r.querySelector('input');
+      const valEl = r.querySelector('.val');
+      els[def.id] = input;
+      input.addEventListener('input', function () {
+        values[def.id] = this.value;
+        valEl.textContent = this.value;
+        fire(def.id);
+      });
+      return;
+    }
+
+    if (t === 'toggle') {
+      values[def.id] = !!def.val;
+      const r = row('ctl-toggle');
+      r.innerHTML =
+        '<span class="lbl-inline">' + def.label + '</span>' +
+        '<button class="switch' + (def.val ? ' on' : '') +
+        '" role="switch" aria-checked="' + !!def.val + '"><i></i></button>';
+      const btn = r.querySelector('.switch');
+      els[def.id] = btn;
+      btn.addEventListener('click', () => {
+        values[def.id] = !values[def.id];
+        btn.classList.toggle('on', values[def.id]);
+        btn.setAttribute('aria-checked', values[def.id]);
+        fire(def.id);
+      });
+      return;
+    }
+
+    if (t === 'text') {
+      values[def.id] = def.val || '';
+      const r = row('ctl-text');
+      r.innerHTML =
+        '<div class="lbl"><span>' + def.label + '</span></div>' +
+        '<input type="text" value="' + (def.val || '').replace(/"/g, '&quot;') +
+        '" placeholder="' + (def.placeholder || '') + '">';
+      const input = r.querySelector('input');
+      els[def.id] = input;
+      input.addEventListener('input', function () {
+        values[def.id] = this.value;
+        fire(def.id);
+      });
+      return;
+    }
+
+    if (t === 'number') {
+      values[def.id] = def.val;
+      const r = row('ctl-number');
+      r.innerHTML =
+        '<div class="lbl"><span>' + def.label + '</span></div>' +
+        '<input type="number" value="' + def.val + '"' +
+        (def.min != null ? ' min="' + def.min + '"' : '') +
+        (def.max != null ? ' max="' + def.max + '"' : '') +
+        (def.step != null ? ' step="' + def.step + '"' : '') + '>';
+      const input = r.querySelector('input');
+      els[def.id] = input;
+      input.addEventListener('input', function () {
+        values[def.id] = this.value === '' ? '' : parseFloat(this.value);
+        fire(def.id);
+      });
+      return;
+    }
+
+    if (t === 'swatches') {
+      values[def.id] = (def.val || ['#ffffff']).slice();
+      const r = row('ctl-swatches');
+      r.innerHTML =
+        '<div class="lbl"><span>' + def.label + '</span>' +
+        '<span class="val count"></span></div><div class="swatch-list"></div>';
+      const list = r.querySelector('.swatch-list');
+      const count = r.querySelector('.count');
+      const minN = def.min || 1, maxN = def.max || 16;
+
+      function render() {
+        list.innerHTML = '';
+        count.textContent = values[def.id].length;
+        values[def.id].forEach((hex, i) => {
+          const chip = document.createElement('div');
+          chip.className = 'swatch';
+          chip.innerHTML =
+            '<input type="color" value="' + hex + '">' +
+            (values[def.id].length > minN ? '<button class="sw-x" title="remove">×</button>' : '');
+          const ci = chip.querySelector('input');
+          ci.addEventListener('input', function () {
+            values[def.id][i] = this.value;
+            fire(def.id);
+          });
+          const rm = chip.querySelector('.sw-x');
+          if (rm) rm.addEventListener('click', () => {
+            values[def.id].splice(i, 1); render(); fire(def.id);
+          });
+          list.appendChild(chip);
+        });
+        if (values[def.id].length < maxN) {
+          const add = document.createElement('button');
+          add.className = 'swatch-add'; add.textContent = '+';
+          add.title = 'add colour';
+          add.addEventListener('click', () => {
+            const last = values[def.id][values[def.id].length - 1] || '#888888';
+            values[def.id].push(last); render(); fire(def.id);
+          });
+          list.appendChild(add);
+        }
+      }
+      els[def.id] = { render, el: list };
+      render();
+      return;
+    }
+
+    if (t === 'file') {
+      const r = row('ctl-file');
+      const accept = def.accept || '';
+      r.innerHTML =
+        '<button class="tool-btn">' + (def.label || 'Upload') + '</button>' +
+        '<input type="file" accept="' + accept + '" hidden>';
+      const btn = r.querySelector('.tool-btn');
+      const input = r.querySelector('input');
+      els[def.id] = input;
+      btn.addEventListener('click', () => input.click());
+      input.addEventListener('change', function () {
+        const f = this.files && this.files[0];
+        if (!f || !def.onFile) return;
+        const reader = new FileReader();
+        reader.onload = () => def.onFile(reader.result, f);
+        if (def.asText) reader.readAsText(f); else reader.readAsDataURL(f);
+      });
+      return;
+    }
+
+    if (t === 'button') {
+      const r = row('ctl-button');
+      r.innerHTML = '<button class="tool-btn' +
+        (def.variant === 'primary' ? ' primary' : '') + '">' + def.label + '</button>';
+      const btn = r.querySelector('button');
+      els[def.id] = btn;
+      btn.addEventListener('click', () => { if (def.onClick) def.onClick(values); });
+      return;
+    }
+  });
+
+  return {
+    values,
+    get: (id) => values[id],
+    el: (id) => els[id],
+    set(id, v) {
+      values[id] = v;
+      const e = els[id];
+      if (!e) return;
+      if (e.tagName === 'SELECT' || e.type === 'range' || e.type === 'color' ||
+          e.type === 'text' || e.type === 'number') {
+        e.value = v;
+        const valEl = e.parentElement.querySelector('.val');
+        if (valEl && e.type !== 'text') valEl.textContent = v;
+      } else if (e.classList && e.classList.contains('switch')) {
+        e.classList.toggle('on', !!v); e.setAttribute('aria-checked', !!v);
+      } else if (e.render) { e.render(); }
+    },
+    refresh() { if (onChange) onChange(values, null); },
+  };
+}
+</script>
+<script>
+// ── defaltho — Inspector ──
+// Parses an SVG glyph's path into Bézier anchors + handles and renders a
+// font-editor-style overlay you can restyle (colours, emoji on points,
+// grid, coords) and export as PNG or SVG (vector asset for Motion/AE).
+
+let GLYPH = null;
+
+function parsePath(d) {
+  const tk = d.match(/[MmLlHhVvCcSsQqTtAaZz]|-?\d*\.?\d+(?:[eE][+-]?\d+)?/g) || [];
+  const anchors = [], controls = [], handles = [];
+  let i = 0, cmd = '', cx = 0, cy = 0, sx = 0, sy = 0, pC = null, pQ = null;
+  const n = () => parseFloat(tk[i++]);
+  const A = (x, y, kind) => anchors.push({ x, y, kind });
+  while (i < tk.length) {
+    if (/[A-Za-z]/.test(tk[i])) { cmd = tk[i]; i++; }
+    const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase();
+    if (C === 'M') { let x = n(), y = n(); if (rel) { x += cx; y += cy; }
+      cx = x; cy = y; sx = x; sy = y; A(x, y, 'corner'); cmd = rel ? 'l' : 'L'; pC = pQ = null; }
+    else if (C === 'L') { let x = n(), y = n(); if (rel) { x += cx; y += cy; }
+      cx = x; cy = y; A(x, y, 'corner'); pC = pQ = null; }
+    else if (C === 'H') { let x = n(); if (rel) x += cx; cx = x; A(cx, cy, 'corner'); pC = pQ = null; }
+    else if (C === 'V') { let y = n(); if (rel) y += cy; cy = y; A(cx, cy, 'corner'); pC = pQ = null; }
+    else if (C === 'C') { let x1 = n(), y1 = n(), x2 = n(), y2 = n(), x = n(), y = n();
+      if (rel) { x1 += cx; y1 += cy; x2 += cx; y2 += cy; x += cx; y += cy; }
+      controls.push({ x: x1, y: y1 }, { x: x2, y: y2 });
+      handles.push({ x1: cx, y1: cy, x2: x1, y2: y1 }, { x1: x, y1: y, x2: x2, y2: y2 });
+      cx = x; cy = y; A(x, y, 'smooth'); pC = { x: x2, y: y2 }; pQ = null; }
+    else if (C === 'S') { let x2 = n(), y2 = n(), x = n(), y = n();
+      if (rel) { x2 += cx; y2 += cy; x += cx; y += cy; }
+      let x1 = cx, y1 = cy; if (pC) { x1 = 2 * cx - pC.x; y1 = 2 * cy - pC.y; }
+      controls.push({ x: x1, y: y1 }, { x: x2, y: y2 });
+      handles.push({ x1: cx, y1: cy, x2: x1, y2: y1 }, { x1: x, y1: y, x2: x2, y2: y2 });
+      cx = x; cy = y; A(x, y, 'smooth'); pC = { x: x2, y: y2 }; pQ = null; }
+    else if (C === 'Q') { let x1 = n(), y1 = n(), x = n(), y = n();
+      if (rel) { x1 += cx; y1 += cy; x += cx; y += cy; }
+      controls.push({ x: x1, y: y1 });
+      handles.push({ x1: cx, y1: cy, x2: x1, y2: y1 }, { x1: x, y1: y, x2: x1, y2: y1 });
+      cx = x; cy = y; A(x, y, 'smooth'); pQ = { x: x1, y: y1 }; pC = null; }
+    else if (C === 'T') { let x = n(), y = n(); if (rel) { x += cx; y += cy; }
+      let x1 = cx, y1 = cy; if (pQ) { x1 = 2 * cx - pQ.x; y1 = 2 * cy - pQ.y; }
+      controls.push({ x: x1, y: y1 });
+      handles.push({ x1: cx, y1: cy, x2: x1, y2: y1 }, { x1: x, y1: y, x2: x1, y2: y1 });
+      cx = x; cy = y; A(x, y, 'smooth'); pQ = { x: x1, y: y1 }; pC = null; }
+    else if (C === 'A') { n(); n(); n(); n(); n(); let x = n(), y = n();
+      if (rel) { x += cx; y += cy; } cx = x; cy = y; A(x, y, 'corner'); pC = pQ = null; }
+    else if (C === 'Z') { cx = sx; cy = sy; pC = pQ = null; }
+    else { i++; }
+  }
+  return { anchors, controls, handles };
+}
+
+function loadSVG(text) {
+  const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+  const svg = doc.querySelector('svg');
+  let vb = [0, 0, 100, 100];
+  if (svg && svg.getAttribute('viewBox'))
+    vb = svg.getAttribute('viewBox').trim().split(/[\s,]+/).map(Number);
+  else if (svg)
+    vb = [0, 0, parseFloat(svg.getAttribute('width')) || 100, parseFloat(svg.getAttribute('height')) || 100];
+  const ds = Array.from(doc.querySelectorAll('path')).map((p) => p.getAttribute('d')).filter(Boolean);
+  const parsed = ds.map(parsePath);
+  GLYPH = {
+    vb, ds,
+    anchors: [].concat(...parsed.map((p) => p.anchors)),
+    controls: [].concat(...parsed.map((p) => p.controls)),
+    handles: [].concat(...parsed.map((p) => p.handles)),
+  };
+  render();
+}
+
+function view(W, H) {
+  const pad = 90, vb = GLYPH.vb;
+  const s = Math.min((W - 2 * pad) / vb[2], (H - 2 * pad) / vb[3]);
+  return { s, ox: (W - vb[2] * s) / 2 - vb[0] * s, oy: (H - vb[3] * s) / 2 - vb[1] * s };
+}
+
+function paint(g, W, H) {
+  const v = P.values;
+  g.fillStyle = v.bg; g.fillRect(0, 0, W, H);
+
+  if (v.showGrid) {
+    g.strokeStyle = v.gridColor; g.lineWidth = 1; g.beginPath();
+    for (let x = 0; x <= W; x += 32) { g.moveTo(x, 0); g.lineTo(x, H); }
+    for (let y = 0; y <= H; y += 32) { g.moveTo(0, y); g.lineTo(W, y); }
+    g.stroke();
+  }
+  if (!GLYPH) return;
+  const { s, ox, oy } = view(W, H);
+  const SX = (x) => ox + x * s, SY = (y) => oy + y * s;
+
+  g.save(); g.translate(ox, oy); g.scale(s, s);
+  const path = new Path2D(); GLYPH.ds.forEach((d) => path.addPath(new Path2D(d)));
+  if (v.fill) { g.fillStyle = v.glyphColor; g.fill(path, 'nonzero'); }
+  if (v.stroke) { g.lineWidth = v.strokeW / s; g.strokeStyle = v.glyphColor; g.stroke(path); }
+  g.restore();
+
+  if (v.showHandles) {
+    g.strokeStyle = v.handleColor; g.lineWidth = 1; g.beginPath();
+    GLYPH.handles.forEach((h) => { g.moveTo(SX(h.x1), SY(h.y1)); g.lineTo(SX(h.x2), SY(h.y2)); });
+    g.stroke();
+    g.fillStyle = v.handleColor;
+    GLYPH.controls.forEach((c) => {
+      g.beginPath(); g.arc(SX(c.x), SY(c.y), v.pointSize * 0.45, 0, Math.PI * 2); g.fill();
+    });
+  }
+
+  if (v.showAnchors) {
+    GLYPH.anchors.forEach((a) => {
+      const x = SX(a.x), y = SY(a.y);
+      if (v.useEmoji && v.emoji) {
+        g.font = (v.pointSize * 3) + 'px serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(v.emoji, x, y);
+      } else {
+        g.fillStyle = v.anchorColor;
+        const r = v.pointSize;
+        if (a.kind === 'corner') g.fillRect(x - r / 2, y - r / 2, r, r);
+        else { g.beginPath(); g.arc(x, y, r / 2, 0, Math.PI * 2); g.fill(); }
+      }
+      if (v.showCoords) {
+        g.fillStyle = v.coordColor; g.font = '9px Inter, sans-serif';
+        g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+        g.fillText(Math.round(a.x) + ', ' + Math.round(a.y), x + 7, y - 6);
+      }
+    });
+  }
+}
+
+function render() {
+  document.getElementById('c').innerHTML = svgMarkup(innerWidth, innerHeight);
+}
+addEventListener('resize', render);
+
+function exportPNG() {
+  const W = innerWidth, H = innerHeight, scale = 2;
+  const off = document.createElement('canvas');
+  off.width = W * scale; off.height = H * scale;
+  const g = off.getContext('2d'); g.setTransform(scale, 0, 0, scale, 0, 0);
+  paint(g, W, H);
+  const a = document.createElement('a');
+  a.download = 'inspector.png'; a.href = off.toDataURL('image/png'); a.click();
+}
+
+function svgMarkup(W, H) {
+  const v = P.values;
+  if (!GLYPH) return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"><rect width="' + W + '" height="' + H + '" fill="' + v.bg + '"/></svg>';
+  const { s, ox, oy } = view(W, H);
+  const SX = (x) => +(ox + x * s).toFixed(2), SY = (y) => +(oy + y * s).toFixed(2);
+  let o = '';
+  o += '<rect width="' + W + '" height="' + H + '" fill="' + v.bg + '"/>';
+  if (v.showGrid) {
+    let lines = '';
+    for (let x = 0; x <= W; x += 32) lines += '<line x1="' + x + '" y1="0" x2="' + x + '" y2="' + H + '"/>';
+    for (let y = 0; y <= H; y += 32) lines += '<line x1="0" y1="' + y + '" x2="' + W + '" y2="' + y + '"/>';
+    o += '<g stroke="' + v.gridColor + '" stroke-width="1">' + lines + '</g>';
+  }
+  if (GLYPH) {
+    const fillA = v.fill ? v.glyphColor : 'none';
+    o += '<g transform="translate(' + ox.toFixed(2) + ',' + oy.toFixed(2) + ') scale(' + s.toFixed(4) + ')" fill="' + fillA + '"' +
+         (v.stroke ? ' stroke="' + v.glyphColor + '" stroke-width="' + (v.strokeW / s).toFixed(3) + '"' : '') + '>';
+    GLYPH.ds.forEach((d) => { o += '<path d="' + d + '"/>'; });
+    o += '</g>';
+    if (v.showHandles) {
+      let hl = '';
+      GLYPH.handles.forEach((h) => { hl += '<line x1="' + SX(h.x1) + '" y1="' + SY(h.y1) + '" x2="' + SX(h.x2) + '" y2="' + SY(h.y2) + '"/>'; });
+      o += '<g stroke="' + v.handleColor + '" stroke-width="1">' + hl + '</g>';
+      GLYPH.controls.forEach((c) => { o += '<circle cx="' + SX(c.x) + '" cy="' + SY(c.y) + '" r="' + (v.pointSize * 0.45).toFixed(1) + '" fill="' + v.handleColor + '"/>'; });
+    }
+    if (v.showAnchors) {
+      GLYPH.anchors.forEach((a) => {
+        const x = SX(a.x), y = SY(a.y);
+        if (v.useEmoji && v.emoji) {
+          o += '<text x="' + x + '" y="' + y + '" font-size="' + (v.pointSize * 3) + '" text-anchor="middle" dominant-baseline="central">' + v.emoji + '</text>';
+        } else if (a.kind === 'corner') {
+          o += '<rect x="' + (x - v.pointSize / 2) + '" y="' + (y - v.pointSize / 2) + '" width="' + v.pointSize + '" height="' + v.pointSize + '" fill="' + v.anchorColor + '"/>';
+        } else {
+          o += '<circle cx="' + x + '" cy="' + y + '" r="' + (v.pointSize / 2) + '" fill="' + v.anchorColor + '"/>';
+        }
+        if (v.showCoords)
+          o += '<text x="' + (x + 7) + '" y="' + (y - 6) + '" font-size="9" fill="' + v.coordColor + '" font-family="Inter, sans-serif">' + Math.round(a.x) + ', ' + Math.round(a.y) + '</text>';
+      });
+    }
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' + o + '</svg>';
+}
+
+function exportSVG() {
+  const a = document.createElement('a');
+  a.download = 'inspector.svg';
+  a.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgMarkup(innerWidth, innerHeight));
+  a.click();
+}
+
+const P = buildPanel(document.getElementById('controls'), [
+  { type: 'section', label: 'Source' },
+  { type: 'file', id: 'svg', label: 'Upload SVG', accept: '.svg,image/svg+xml',
+    asText: true, onFile: (txt) => loadSVG(txt) },
+  { type: 'note', text: 'Default: defaltho glyph. Paths only; transforms ignored.' },
+
+  { type: 'section', label: 'Glyph' },
+  { type: 'toggle', id: 'fill', label: 'Fill', val: false },
+  { type: 'toggle', id: 'stroke', label: 'Stroke', val: true },
+  { type: 'color', id: 'glyphColor', label: 'Glyph colour', val: '#ffffff' },
+  { type: 'slider', id: 'strokeW', label: 'Stroke weight', min: 0.5, max: 6, step: 0.5, val: 1.5 },
+
+  { type: 'section', label: 'Points' },
+  { type: 'toggle', id: 'showAnchors', label: 'Anchors', val: true },
+  { type: 'toggle', id: 'showHandles', label: 'Handles', val: true },
+  { type: 'color', id: 'anchorColor', label: 'Anchor colour', val: '#ffffff' },
+  { type: 'color', id: 'handleColor', label: 'Handle colour', val: '#7a7a7a' },
+  { type: 'slider', id: 'pointSize', label: 'Point size', min: 2, max: 16, step: 1, val: 7 },
+
+  { type: 'section', label: 'Emoji points' },
+  { type: 'toggle', id: 'useEmoji', label: 'Emoji on anchors', val: false },
+  { type: 'text', id: 'emoji', label: 'Emoji', val: '🔴', placeholder: '🔴 ✦ ●' },
+
+  { type: 'section', label: 'Canvas' },
+  { type: 'toggle', id: 'showCoords', label: 'Coordinates', val: false },
+  { type: 'toggle', id: 'showGrid', label: 'Grid', val: true },
+  { type: 'color', id: 'bg', label: 'Background', val: '#000000' },
+  { type: 'color', id: 'gridColor', label: 'Grid colour', val: '#191919' },
+  { type: 'color', id: 'coordColor', label: 'Coord colour', val: '#8a8a8a' },
+
+  { type: 'section', label: 'Export' },
+  { type: 'button', id: 'png', label: 'Export PNG', variant: 'primary', onClick: exportPNG },
+  { type: 'button', id: 'svg2', label: 'Export SVG', onClick: exportSVG },
+], render);
+
+// Load the default glyph.
+fetch('glyph.svg').then((r) => r.text()).then(loadSVG).catch(() => render());
+
+document.addEventListener('keydown', (e) => {
+  const tag = (document.activeElement || {}).tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === 'h' || e.key === 'H') document.getElementById('panel').classList.toggle('hidden');
+});
+</script>
+</body>
+</html>
